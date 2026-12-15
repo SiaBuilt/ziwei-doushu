@@ -122,12 +122,15 @@ export default function HemingPage() {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      let sseBuf = ''; // 跨 chunk 的半行留到下次再解析
       let text = '';
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
+        sseBuf += decoder.decode(value, { stream: true });
+        const chunk = sseBuf.slice(0, sseBuf.lastIndexOf('\n') + 1);
+        sseBuf = sseBuf.slice(chunk.length);
         for (const line of chunk.split('\n')) {
           if (!line.startsWith('data: ')) continue;
           const data = line.slice(6);

@@ -1,0 +1,33 @@
+// Cloudflare Worker: ziwei-doushu（OpenNext 适配的 Next.js 应用）
+// 部署：npm run deploy（opennextjs-cloudflare build && deploy）
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ziwei-doushu",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "ziwei-doushu"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "ziwei.siabuilt.com",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "AI_PROVIDER": "opencode-go",
+    "OPENCODE_MODEL": "deepseek-v4.1-flash",
+    "OPENCODE_REASONING_EFFORT": "high"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

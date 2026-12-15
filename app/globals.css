@@ -434,3 +434,22 @@ body {
    select 本身是半透明底 + 浅色字，Windows 上原生下拉列表是白底，浅灰字配白底看不清（#14） */
 [data-theme="dark"] select { color-scheme: dark; }
 [data-theme="dark"] select option { background-color: var(--bg-2); color: var(--tx-1); }
+
+/* ─── 命盘 / 解读组件用的 --t-* 变量（原仓库缺失，映射到 2.0 Token，明暗主题自动跟随） ─── */
+:root {
+  --t-bg: var(--bg-0);
+  --t-surface: var(--bg-1);
+  --t-card: var(--bg-card);
+  --t-text: var(--tx-0);
+  --t-text1: var(--tx-1);
+  --t-text2: var(--tx-2);
+  --t-faint: var(--tx-3);
+  --t-gold: var(--ac);
+  --t-border: var(--bdr-med);
+  --t-border-acc: var(--ac-bdr);
+}
+.card-glass {
+  background: var(--bg-card);
+  border: 1px solid var(--bdr-med);
+  box-shadow: var(--sh-sm);
+}

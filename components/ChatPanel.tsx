@@ -53,6 +53,7 @@ export default function ChatPanel({ chart }: ChatPanelProps) {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      let sseBuf = ''; // 跨 chunk 的半行留到下次再解析
       let assistantText = '';
 
       setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
@@ -60,7 +61,9 @@ export default function ChatPanel({ chart }: ChatPanelProps) {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
+        sseBuf += decoder.decode(value, { stream: true });
+        const chunk = sseBuf.slice(0, sseBuf.lastIndexOf('\n') + 1);
+        sseBuf = sseBuf.slice(chunk.length);
         const lines = chunk.split('\n');
         for (const line of lines) {
           if (line.startsWith('data: ')) {
