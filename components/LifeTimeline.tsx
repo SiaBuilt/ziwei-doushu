@@ -43,7 +43,7 @@ export default function LifeTimeline({ chart, onAsk }: LifeTimelineProps) {
               key={i}
               type="button"
               onClick={() => onAsk(question)}
-              className="flex-shrink-0 text-left rounded-lg px-3 py-2.5 transition-colors"
+              className="shrink-0 text-left rounded-lg px-3 py-2.5 transition-colors"
               style={{
                 width: 168,
                 scrollSnapAlign: 'start',
