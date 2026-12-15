@@ -1,5 +1,5 @@
 import type { ZiweiChart } from '@/lib/ziwei/types';
-import { chartToText } from '@/lib/ai/prompt';
+import { buildHemingPrompt } from '@/lib/ai/heming-prompt';
 import { streamAI } from '@/lib/ai/provider';
 
 export const runtime = 'nodejs';
@@ -12,11 +12,7 @@ export async function POST(req: Request) {
     question?: string;
   };
   if (!chartA?.palaces || !chartB?.palaces) return new Response('missing chart', { status: 400 });
-  const prompt = [
-    chartToText(chartA, '甲方'),
-    chartToText(chartB, '乙方'),
-    '【任务】请做两人合盘分析：双方命宫与夫妻宫的互动、生年四化互入对方宫位的影响、性格互补与冲突点、相处建议。',
-    question ? `【用户关心的问题】${question}` : '',
-  ].filter(Boolean).join('\n\n');
-  return streamAI(prompt);
+  // 合盘 prompt 更长（含 heming-knowledge）：high 档会思考超过 Chrome 的 5 分钟 fetch 超时，
+  // 所以合盘专用 low（实测 2.5s 出响应头、约 160s 写完、约 4k 字，质量够）。
+  return streamAI(buildHemingPrompt(chartA, chartB, question), undefined, { effort: 'low' });
 }

@@ -8,6 +8,6 @@
  */
 import { streamOpenCode } from './opencode';
 
-export function streamAI(prompt: string, system?: string): Response {
-  return streamOpenCode(prompt, system);
+export function streamAI(prompt: string, system?: string, opts?: { effort?: string }): Response {
+  return streamOpenCode(prompt, system, opts);
 }

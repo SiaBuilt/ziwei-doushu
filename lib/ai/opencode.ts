@@ -23,7 +23,11 @@ const CATALOG_BASE_URL = 'https://opencode.ai/inference/go/openai/v1';
 const DEFAULT_MODEL = 'deepseek-v4.1-flash';
 const DEFAULT_EFFORT = 'high';
 
-export function streamOpenCode(prompt: string, system = SYSTEM_PROMPT): Response {
+export function streamOpenCode(
+  prompt: string,
+  system = SYSTEM_PROMPT,
+  opts?: { effort?: string },
+): Response {
   const enc = new TextEncoder();
   const send = (c: ReadableStreamDefaultController<Uint8Array>, obj: unknown) =>
     c.enqueue(enc.encode(`data: ${typeof obj === 'string' ? obj : JSON.stringify(obj)}\n\n`));
@@ -44,7 +48,7 @@ export function streamOpenCode(prompt: string, system = SYSTEM_PROMPT): Response
 
         const base = (process.env.OPENCODE_BASE_URL || CATALOG_BASE_URL).replace(/\/$/, '');
         const model = process.env.OPENCODE_MODEL || DEFAULT_MODEL;
-        const effort = process.env.OPENCODE_REASONING_EFFORT || DEFAULT_EFFORT;
+        const effort = opts?.effort || process.env.OPENCODE_REASONING_EFFORT || DEFAULT_EFFORT;
 
         const res = await fetch(`${base}/chat/completions`, {
           method: 'POST',
@@ -59,7 +63,7 @@ export function streamOpenCode(prompt: string, system = SYSTEM_PROMPT): Response
           body: JSON.stringify({
             model,
             stream: true,
-            max_tokens: 30000,
+            max_tokens: 64000,
             thinking: { type: 'enabled' },
             reasoning_effort: effort,
             messages: [
@@ -79,6 +83,7 @@ export function streamOpenCode(prompt: string, system = SYSTEM_PROMPT): Response
         let buf = '';
         let pending = '';
         let sawContent = false;
+        let finishReason = '';
 
         // 与 claude-cli 相同的按行整理：前端渲染器只认 **【小标题】**、**加粗** 和普通行
         const emit = (text: string) => {
@@ -98,16 +103,38 @@ export function streamOpenCode(prompt: string, system = SYSTEM_PROMPT): Response
           if (!t.startsWith('data:')) return; // 忽略 event: / 注释 / 空行
           const data = t.slice(5).trim();
           if (!data || data === '[DONE]') return;
+
+          // 性能：high 推理的 reasoning_content 分片有成千上万条，占绝大多数 CPU。
+          // 先用字符串特征廉价跳过（不 JSON.parse、不建对象），只对含正文的 data 做解析。
+          // Cloudflare Workers 的 CPU 限额就是被这些无用分片的解析顶爆的。
+          if (!data.includes('"content"')) {
+            if (/"finish_reason"\s*:\s*"length"/.test(data)) finishReason = 'length';
+            if (data.includes('"error"')) {
+              try {
+                const errEv = JSON.parse(data) as { error?: { message?: string } };
+                if (errEv.error) {
+                  send(controller, { delta: { text: `\n\n[opencode-go 错误] ${errEv.error.message ?? JSON.stringify(errEv.error)}` } });
+                }
+              } catch { /* ignore */ }
+            }
+            return;
+          }
+
           try {
             const ev = JSON.parse(data) as {
               error?: { message?: string };
-              choices?: { delta?: { content?: string; reasoning_content?: string } }[];
+              choices?: {
+                delta?: { content?: string; reasoning_content?: string };
+                finish_reason?: string | null;
+              }[];
             };
             if (ev.error) {
               send(controller, { delta: { text: `\n\n[opencode-go 错误] ${ev.error.message ?? JSON.stringify(ev.error)}` } });
               return;
             }
-            const delta = ev.choices?.[0]?.delta;
+            const choice = ev.choices?.[0];
+            if (choice?.finish_reason) finishReason = choice.finish_reason;
+            const delta = choice?.delta;
             if (!delta) return;
             // reasoning_content 是模型的思考过程，不展示给用户；只转发正文
             if (typeof delta.content === 'string' && delta.content) {
@@ -137,6 +164,11 @@ export function streamOpenCode(prompt: string, system = SYSTEM_PROMPT): Response
         if (tail) send(controller, { delta: { text: tail } });
         if (!sawContent) {
           send(controller, { delta: { text: '\n\n[模型只返回了思考过程，没有正文。可以再试一次。]' } });
+        }
+        if (finishReason === 'length') {
+          send(controller, {
+            delta: { text: '\n\n[输出达到长度上限被截断，可以再试一次，或缩小问题范围。]' },
+          });
         }
         finish();
       } catch (e) {
