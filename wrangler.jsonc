@@ -25,7 +25,7 @@
   "vars": {
     "AI_PROVIDER": "opencode-go",
     "OPENCODE_MODEL": "deepseek-v4.1-flash",
-    "OPENCODE_REASONING_EFFORT": "high"
+    "OPENCODE_REASONING_EFFORT": "max"
   },
   "observability": {
     "enabled": true

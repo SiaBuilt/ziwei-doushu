@@ -271,6 +271,30 @@ function AiContent({ text, streaming }: { text: string; streaming?: boolean }) {
   );
 }
 
+/** 等待中的骨架屏：每秒刷新已等时长，并按阶段换提示，避免一两分钟里只看到三条静态灰条。 */
+function LoadingState({ label }: { label: string }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    setSeconds(0);
+    const t = window.setInterval(() => setSeconds(s => s + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [label]);
+  const phase =
+    seconds < 8 ? '正在排盘看星…' :
+    seconds < 24 ? '正在推演星曜与四化…' :
+    seconds < 55 ? '正在把术语翻成人话…' :
+    '还在落笔，通常需要 1–2 分钟…';
+  return (
+    <div className="zw-loading">
+      <div className="zw-loading-mark">✦</div>
+      <div className="zw-wait-phase">{phase}</div>
+      <p className="zw-loading-text">{label}解读生成中 · 已等 {seconds}s</p>
+      <div className="zw-skeleton"><i /><i /><i /></div>
+      <p className="zw-wait-hint">解读会自动出现，不用刷新页面</p>
+    </div>
+  );
+}
+
 export default function InsightPanel({ chart, selectedPalace, selectedSiHua, ask }: InsightPanelProps) {
   // 每个专题一条独立对话：切换专题看各自内容，彼此生成互不阻塞
   const [threads, setThreads] = useState<Record<string, Message[]>>({});
@@ -473,25 +497,46 @@ export default function InsightPanel({ chart, selectedPalace, selectedSiHua, ask
     sendMessage(input);
   };
 
+  // 清掉当前专题的旧对话（含追问），用专题原始 prompt 重新跑一份。
+  const handleRegenerate = () => {
+    const topic = activeTopicRef.current;
+    if (loadingRef.current[topic]) return;
+    pendingQueueRef.current[topic] = [];
+    threadsRef.current = { ...threadsRef.current, [topic]: [] };
+    setThreads(prev => ({ ...prev, [topic]: [] }));
+    sendMessage(TOPIC_PROMPTS[topic], true, topic);
+  };
+
   return (
     <div className="zw-insight flex flex-col h-[min(44rem,80dvh)] min-h-0 min-w-0 rounded-xl overflow-hidden card-glass">
 
       {/* ── Topic buttons ── */}
       <div className="flex-shrink-0 zw-topic-bar">
-        <div className="zw-topic-grid">
-          {TOPICS.map(t => {
-            const isActive = activeTopic === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => handleTopicClick(t.key)}
-                className={`zw-topic-tab${isActive ? ' on' : ''}`}
-              >
-                {t.label}{loadingTopics[t.key] ? ' ·' : ''}
-              </button>
-            );
-          })}
+        <div className="zw-topic-row">
+          <div className="zw-topic-grid">
+            {TOPICS.map(t => {
+              const isActive = activeTopic === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => handleTopicClick(t.key)}
+                  className={`zw-topic-tab${isActive ? ' on' : ''}`}
+                >
+                  {t.label}{loadingTopics[t.key] ? ' ·' : ''}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="zw-regen"
+            onClick={handleRegenerate}
+            disabled={loading || !messages.some(m => m.role === 'assistant' && !!m.content)}
+            title="清空当前专题，重新生成一份解读"
+          >
+            ↻ 重新生成
+          </button>
         </div>
       </div>
 
@@ -500,11 +545,7 @@ export default function InsightPanel({ chart, selectedPalace, selectedSiHua, ask
 
         {/* Loading state before first message */}
         {messages.length === 0 && (
-          <div className="zw-loading">
-            <div className="zw-loading-mark">✦</div>
-            <p className="zw-loading-text">{TOPICS.find(t => t.key === activeTopic)?.label ?? '命格'}解读生成中…</p>
-            <div className="zw-skeleton"><i /><i /><i /></div>
-          </div>
+          <LoadingState label={TOPICS.find(t => t.key === activeTopic)?.label ?? '命格'} />
         )}
 
         <AnimatePresence initial={false}>
@@ -542,13 +583,7 @@ export default function InsightPanel({ chart, selectedPalace, selectedSiHua, ask
           })}
         </AnimatePresence>
 
-        {pendingEmpty && (
-          <div className="zw-loading">
-            <div className="zw-loading-mark">✦</div>
-            <p className="zw-loading-text">{topicLabel}解读生成中…</p>
-            <div className="zw-skeleton"><i /><i /><i /></div>
-          </div>
-        )}
+        {pendingEmpty && <LoadingState label={topicLabel} />}
 
         {/* 推荐追问 */}
         {!loading && messages[messages.length - 1]?.role === 'assistant' && (

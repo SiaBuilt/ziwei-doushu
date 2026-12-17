@@ -2,7 +2,7 @@
  * 给 AI 解读用的提示词与命盘文本化工具（纯函数，不依赖 node:child_process，
  * 以便 Cloudflare Workers 也能打包）。
  */
-import { STEMS, BRANCHES, SHICHEN } from '@/lib/ziwei/constants';
+import { STEMS, BRANCHES, SHICHEN, SI_HUA_TABLE } from '@/lib/ziwei/constants';
 import type { ZiweiChart } from '@/lib/ziwei/types';
 
 export const SYSTEM_PROMPT = `你是精通倪海厦《天纪》紫微斗数体系的命理师，但你的读者是完全不懂命理的普通人。
@@ -10,7 +10,11 @@ export const SYSTEM_PROMPT = `你是精通倪海厦《天纪》紫微斗数体�
 
 判断原则：
 - 只依据给出的命盘数据推断，不编造盘上没有的星曜或四化；引用倪师观点时说明是倪师体系的看法。
-- 先抓命宫、身宫、三方四正与生年四化，再看当前大限。
+- 先抓命宫、身宫、三方四正与生年四化，再看当前大限与【流年】。
+- 每个重要判断都要带上盘上的具体依据（宫位 + 星曜/四化，用括号或短句写出来），再翻译成白话；找不到依据就别说。
+- 禁止"谁都适用"的万能话术（如"你有时外向有时内向""内心敏感"）。每一条都得有这张盘独有的细节。
+- 不要只讲好听：至少点出一个盘上看得见的真短板或矛盾点，并给出应对。
+- 讲"今年/流年"时，只能引用数据里【流年】那一行的流年命宫与流年四化，不要自己另算；没给的就说盘上没看到。
 - 避免宿命论与恐吓，化忌、煞星等要讲成"需要留意的地方"并给出应对；涉及健康、六亲注明仅供参考。
 
 白话规则（最重要）：
@@ -61,6 +65,19 @@ export function chartToText(chart: ZiweiChart, label = '命主'): string {
     lines.push(`【当前大限】${dx.startAge}-${dx.endAge} 岁，大限命宫在${dx.palaceName}${dx.stemName ? `（${dx.stemName}干）` : ''}`);
     if (dx.siHua) lines.push(`大限四化：${dx.siHua.lu}化禄、${dx.siHua.quan}化权、${dx.siHua.ke}化科、${dx.siHua.ji}化忌`);
   }
+
+  // 流年：专题 prompt 会问「今年」，把当下的流年命宫/四化也喂给模型，避免它瞎猜。
+  const nowYear = new Date().getFullYear();
+  const yearStem = ((nowYear - 4) % 10 + 10) % 10;
+  const yearBranch = ((nowYear - 4) % 12 + 12) % 12;
+  const liuNianPalace = chart.palaces.find(p => p.branch === yearBranch);
+  const siHua = SI_HUA_TABLE[yearStem];
+  lines.push('');
+  lines.push(
+    `【流年 ${nowYear}】${stem(yearStem)}${branch(yearBranch)}年，虚岁 ${chart.currentAge}；` +
+    `流年命宫在${branch(yearBranch)}宫${liuNianPalace ? `（本命${liuNianPalace.name}）` : ''}；` +
+    `流年四化：${siHua[0]}化禄、${siHua[1]}化权、${siHua[2]}化科、${siHua[3]}化忌`
+  );
   return lines.join('\n');
 }
 
