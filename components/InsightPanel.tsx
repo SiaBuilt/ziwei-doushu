@@ -289,6 +289,8 @@ export default function InsightPanel({ chart, selectedPalace, selectedSiHua, ask
   const lastPalaceBranch = useRef<number | undefined>(undefined);
   const lastSiHuaKey = useRef<string | undefined>(undefined);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // 同专题正在流式时，把宫位/章节/追问的请求排队，等当前这条说完再自动发（之前是直接 return 被静默丢掉）。
+  const pendingQueueRef = useRef<Record<string, { text: string; hidden: boolean }[]>>({});
 
   const setTopicMessages = (topic: string, fn: (prev: Message[]) => Message[]) => {
     setThreads(prev => {
@@ -429,11 +431,21 @@ export default function InsightPanel({ chart, selectedPalace, selectedSiHua, ask
       setTopicMessages(topic, prev => [...prev, { role: 'assistant', content: missing ? '开源版不含 AI 解读接口（/api/interpret），需要你自己实现后才能用，详见 README「快速开始」。排盘本身不需要任何 API Key。' : '解读失败，请稍后重试。' }]);
     } finally {
       setTopicLoading(topic, false);
+      const q = pendingQueueRef.current[topic];
+      if (q && q.length) {
+        const next = q.shift()!;
+        setTimeout(() => sendMessage(next.text, next.hidden, topic), 0);
+      }
     }
   };
 
   const sendMessage = (text: string, hidden = false, topic = activeTopicRef.current) => {
-    if (!text.trim() || loadingRef.current[topic]) return;
+    if (!text.trim()) return;
+    if (loadingRef.current[topic]) {
+      const q = pendingQueueRef.current[topic] ?? (pendingQueueRef.current[topic] = []);
+      if (q.length < 3 && !q.some(item => item.text === text)) q.push({ text, hidden });
+      return;
+    }
     setTopicLoading(topic, true);
 
     const userMsg: Message = { role: 'user', content: text, hidden };
