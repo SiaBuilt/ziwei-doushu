@@ -28,7 +28,9 @@ const stubRequire = (name: string) => {
   if (name === 'react') return { ...React, useState: (initial: unknown) => {
     const i = stateIndex++;
     return [i < state.length ? state[i] : typeof initial === 'function' ? initial() : initial, () => {}];
-  } };
+  // ChartPage now also uses useEffect for localStorage restore; this harness calls the
+  // component directly (not through React), so provide a no-op so the hook call is inert.
+  }, useEffect: () => {}, useRef: (initial?: unknown) => ({ current: initial }) };
   if (name === '@/components/ChartBoard') return { default: ChartBoard };
   if (name === '@/components/InsightPanel') return { default: InsightPanel };
   if (name === '@/components/TimeNav') return { default: TimeNav };
