@@ -20,16 +20,16 @@ export default function LifeTimeline({ chart, onAsk }: LifeTimelineProps) {
   const visible = chart.daXians.filter(d => d.startAge <= 94);
 
   return (
-    <section className="mt-5 rounded-xl card-glass p-4">
-      <div className="flex items-baseline justify-between mb-1">
-        <h2 className="text-[13px] font-semibold" style={{ color: 'var(--t-text)' }}>你的人生章节</h2>
-        <span className="text-[10px]" style={{ color: 'var(--t-faint)' }}>每十年一个主题 · 点一章看详细解读</span>
+    <section className="zw-chapters">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+        <h2 className="zw-ch-title">人生章节</h2>
+        <span className="zw-ch-sub">每十年一个主题 · 点一章看详细解读</span>
       </div>
-      <p className="text-[11px] leading-relaxed mb-3" style={{ color: 'var(--t-text2)' }}>
+      <p className="zw-ch-intro">
         紫微斗数里叫「大限」：人生每十年换一个重心，走到命盘上的哪一格，那一格代表的领域就是这十年的主线。
       </p>
 
-      <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollSnapType: 'x mandatory' }}>
+      <div className="zw-ch-grid">
         {visible.map((d, i) => {
           const isNow = chart.daXians.indexOf(d) === chart.currentDaXianIndex;
           const isPast = d.endAge < chart.currentAge;
@@ -43,34 +43,16 @@ export default function LifeTimeline({ chart, onAsk }: LifeTimelineProps) {
               key={i}
               type="button"
               onClick={() => onAsk(question)}
-              className="shrink-0 text-left rounded-lg px-3 py-2.5 transition-colors"
-              style={{
-                width: 168,
-                scrollSnapAlign: 'start',
-                background: isNow ? 'rgba(212,168,67,0.10)' : 'var(--t-card)',
-                border: `1px solid ${isNow ? 'rgba(212,168,67,0.45)' : 'var(--t-border)'}`,
-                opacity: isPast ? 0.55 : 1,
-              }}
+              className={`zw-ch${isNow ? ' now' : ''}`}
+              style={{ opacity: isPast ? 0.55 : 1 }}
             >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] tabular-nums" style={{ color: 'var(--t-faint)' }}>
-                  {d.startAge}–{d.endAge} 岁
-                </span>
-                {isNow && (
-                  <span className="text-[9px] rounded-full px-1.5 py-px" style={{ background: 'var(--t-gold)', color: '#111' }}>
-                    你在这里
-                  </span>
-                )}
+              <div className="yr">
+                {d.startAge}–{d.endAge} 岁
+                {isNow && <span className="nowtag">现在</span>}
               </div>
-              <div className="text-[12px] font-semibold mb-0.5" style={{ color: isNow ? 'var(--t-gold)' : 'var(--t-text)' }}>
-                {theme}
-              </div>
-              <div className="text-[10px] tabular-nums mb-1" style={{ color: 'var(--t-faint)' }}>
-                {fromYear}–{toYear} · 走到{palace}
-              </div>
-              <div className="text-[10px] leading-snug" style={{ color: 'var(--t-text2)' }}>
-                {palacePlain(palace)}
-              </div>
+              <div className="nm">{theme}</div>
+              <div className="hh">{fromYear}–{toYear} · 走到{palace}</div>
+              <div className="ds">{palacePlain(palace)}</div>
             </button>
           );
         })}

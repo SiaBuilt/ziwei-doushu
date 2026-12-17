@@ -6,24 +6,26 @@ export type Theme = 'dark' | 'light';
 const ThemeContext = createContext<{
   theme: Theme;
   toggle: () => void;
-}>({ theme: 'dark', toggle: () => {} });
+}>({ theme: 'light', toggle: () => {} });
 
 function getInitialTheme(): Theme {
   if (typeof document !== 'undefined') {
     const attr = document.documentElement.getAttribute('data-theme');
     if (attr === 'light' || attr === 'dark') return attr;
   }
-  return 'dark';
+  return 'light';
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  // SSR 一律按默认亮色渲染；挂载后再读 localStorage 切回用户上次的选择，
+  // 避免 data-theme 已在 inline script 里设成 dark、首帧客户端 state 却不同造成 hydration mismatch。
+  const [theme, setTheme] = useState<Theme>('light');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     const saved = localStorage.getItem('ziwei-theme') as Theme | null;
     if (saved === 'light' || saved === 'dark') setTheme(saved);
+    setMounted(true);
   }, []);
 
   useEffect(() => {

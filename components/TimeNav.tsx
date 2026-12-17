@@ -1,6 +1,5 @@
 'use client';
-import { motion } from 'framer-motion';
-import { STEMS, SI_HUA_TABLE } from '@/lib/ziwei/constants';
+import { STEMS, BRANCHES, SI_HUA_TABLE } from '@/lib/ziwei/constants';
 import type { ZiweiChart } from '@/lib/ziwei/types';
 
 export type TimeView = 'mingpan' | 'daxian' | 'liunian';
@@ -30,12 +29,7 @@ export function buildSiHuaOverlay(stemIndex: number): Record<string, string> {
   };
 }
 
-const SIHUA_COLORS: Record<string, string> = {
-  '禄': '#4ade80',
-  '权': '#60a5fa',
-  '科': '#facc15',
-  '忌': '#f87171',
-};
+const HUA_CLASS: Record<string, string> = { '禄': 'lu', '权': 'quan', '科': 'ke', '忌': 'ji' };
 
 export default function TimeNav({
   chart,
@@ -53,19 +47,12 @@ export default function TimeNav({
     if (view === 'daxian' && currentDx) {
       const dxPalace = chart.palaces.find(p => p.branch === currentDx.palaceBranch);
       if (!dxPalace) return null;
-      const stemIndex = dxPalace.stem;
-      return {
-        stemName: STEMS[stemIndex],
-        overlay: buildSiHuaOverlay(stemIndex),
-      };
+      return { stemName: STEMS[dxPalace.stem], overlay: buildSiHuaOverlay(dxPalace.stem) };
     }
 
     if (view === 'liunian') {
       const stemIndex = getYearStemIndex(liunianYear);
-      return {
-        stemName: STEMS[stemIndex],
-        overlay: buildSiHuaOverlay(stemIndex),
-      };
+      return { stemName: STEMS[stemIndex], overlay: buildSiHuaOverlay(stemIndex) };
     }
 
     return null;
@@ -74,120 +61,64 @@ export default function TimeNav({
   const overlayInfo = getOverlayInfo();
 
   return (
-    <div className="mb-3">
-      {/* Tab 行 */}
-      <div
-        className="flex items-center rounded-xl p-1 gap-1"
-        style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}
-      >
-        {/* 本命 */}
-        <TabButton
-          active={view === 'mingpan'}
-          onClick={() => onViewChange('mingpan')}
-        >
-          本命
-        </TabButton>
-
-        {/* 大限 */}
-        <TabButton
-          active={view === 'daxian'}
-          onClick={() => onViewChange('daxian')}
-        >
-          {currentDx ? `大限 ${currentDx.startAge}–${currentDx.endAge}` : '大限'}
-        </TabButton>
-
-        {/* 流年 — 含年份切换 */}
-        <div
-          className="relative flex-1 flex items-center justify-center rounded-lg py-1.5 gap-1 transition-all duration-200"
-          style={{
-            background: view === 'liunian'
-              ? 'rgba(212,168,67,0.12)'
-              : 'transparent',
-            border: view === 'liunian'
-              ? '1px solid rgba(212,168,67,0.25)'
-              : '1px solid transparent',
-          }}
-        >
+    <div>
+      <div className="zw-timenav">
+        <div className="zw-timenav-tabs">
           <button
-            onClick={() => onViewChange('liunian')}
-            className="text-[10px] font-medium flex-1 text-center"
-            style={{ color: view === 'liunian' ? 'var(--t-gold)' : 'var(--t-faint)' }}
-          >
-            流年
-          </button>
-          {/* 年份 +/- */}
-          <div className="flex items-center gap-0.5">
+            type="button"
+            className={`zw-tab${view === 'mingpan' ? ' on' : ''}`}
+            onClick={() => onViewChange('mingpan')}
+          >本命</button>
+
+          <button
+            type="button"
+            className={`zw-tab${view === 'daxian' ? ' on' : ''}`}
+            onClick={() => onViewChange('daxian')}
+          >大限{currentDx && <span className="zw-tab-num">{currentDx.startAge}–{currentDx.endAge}</span>}</button>
+
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
             <button
-              onClick={e => { e.stopPropagation(); onYearChange(liunianYear - 1); if (view !== 'liunian') onViewChange('liunian'); }}
-              className="text-[9px] w-4 h-4 flex items-center justify-center rounded"
-              style={{ color: 'var(--t-faint)' }}
-            >
-              ‹
-            </button>
-            <span
-              className="text-[10px] font-mono min-w-[28px] text-center cursor-pointer"
-              style={{ color: view === 'liunian' ? 'var(--t-gold)' : 'var(--t-faint)' }}
+              type="button"
+              className={`zw-tab${view === 'liunian' ? ' on' : ''}`}
               onClick={() => onViewChange('liunian')}
-            >
-              {liunianYear}
+            >流年<span className="zw-tab-num">{liunianYear}</span></button>
+            <span className="zw-yearnav">
+              <button
+                type="button"
+                aria-label="上一年"
+                onClick={() => { onYearChange(liunianYear - 1); if (view !== 'liunian') onViewChange('liunian'); }}
+              >‹</button>
+              <button
+                type="button"
+                aria-label="下一年"
+                onClick={() => { onYearChange(liunianYear + 1); if (view !== 'liunian') onViewChange('liunian'); }}
+              >›</button>
             </span>
-            <button
-              onClick={e => { e.stopPropagation(); onYearChange(liunianYear + 1); if (view !== 'liunian') onViewChange('liunian'); }}
-              className="text-[9px] w-4 h-4 flex items-center justify-center rounded"
-              style={{ color: 'var(--t-faint)' }}
-            >
-              ›
-            </button>
-          </div>
+          </span>
+        </div>
+
+        <div className="zw-timenav-meta">
+          {STEMS[chart.lunarInfo.yearStem]}{BRANCHES[chart.lunarInfo.yearBranch]}年 · {chart.wuxingJuName}
+          {chart.mingZhu ? ` · 命主 ${chart.mingZhu}` : ''}
+          {chart.shenZhu ? ` · 身主 ${chart.shenZhu}` : ''}
         </div>
       </div>
 
-      {/* 叠加四化说明行 */}
       {overlayInfo && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="flex items-center gap-2 mt-1.5 px-1 flex-wrap"
-        >
-          <span className="text-[9px]" style={{ color: 'var(--t-faint)' }}>
-            {view === 'daxian' ? '大限' : `${liunianYear}`}·{overlayInfo.stemName}年四化：
-          </span>
+        <div className="zw-overlay-note">
+          <span>{view === 'daxian' ? '大限' : liunianYear} · {overlayInfo.stemName}年四化</span>
           {(['禄', '权', '科', '忌'] as const).map(sh => {
             const starName = Object.keys(overlayInfo.overlay).find(k => overlayInfo.overlay[k] === sh);
             if (!starName) return null;
             return (
-              <span key={sh} className="text-[9px] font-medium" style={{ color: SIHUA_COLORS[sh] }}>
-                {starName}化{sh}
+              <span key={sh} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span className={`zw-h ${HUA_CLASS[sh]}`}>{sh}</span>
+                <span>{starName}</span>
               </span>
             );
           })}
-        </motion.div>
+        </div>
       )}
     </div>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex-1 py-1.5 text-[10px] font-medium rounded-lg transition-all duration-200"
-      style={{
-        background: active ? 'rgba(212,168,67,0.12)' : 'transparent',
-        color: active ? 'var(--t-gold)' : 'var(--t-faint)',
-        border: active ? '1px solid rgba(212,168,67,0.25)' : '1px solid transparent',
-      }}
-    >
-      {children}
-    </button>
   );
 }
