@@ -112,7 +112,10 @@ export default function ChartBoard({ chart, onStarSelect, onPalaceSelect, onSiHu
         onYearChange={setLiunianYear}
       />
 
+      <div className="zw-swipe-hint">← 左右滑动，查看完整命盘 →</div>
+
       {/* 4x4 命盘网格（含 SVG 叠加层） */}
+      <div className="zw-board-scroll">
       <div className="zw-board">
         {ANIMATION_ORDER.map((branch, i) => {
           const [row, col] = BRANCH_GRID_POS[branch];
@@ -201,6 +204,7 @@ export default function ChartBoard({ chart, onStarSelect, onPalaceSelect, onSiHu
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
       </div>
 
       {/* 图例 */}

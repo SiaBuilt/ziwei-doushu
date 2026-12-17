@@ -6,10 +6,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  const { chart, messages } = (await req.json()) as {
-    chart: ZiweiChart;
-    messages: { role: 'user' | 'assistant'; content: string }[];
-  };
+  let body: { chart?: ZiweiChart; messages?: { role: 'user' | 'assistant'; content: string }[] } | null;
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return new Response('invalid JSON body', { status: 400 });
+  }
+  const { chart, messages } = body ?? {};
   if (!chart?.palaces) return new Response('missing chart', { status: 400 });
   return streamAI(buildPrompt(chartToText(chart), messages ?? []));
 }
