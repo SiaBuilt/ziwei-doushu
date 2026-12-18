@@ -37,14 +37,21 @@ export function streamOpenCode(
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let closed = false;
+      let heartbeatId: ReturnType<typeof setInterval> | null = null;
+      // reasoning 阶段可能几十秒都没有正文：每 15s 发一个 SSE 注释帧，防止中间链路把
+      // 「长时间无数据」的连接判断成空闲并掐掉（前端只处理 data: 行，会自动忽略 : ping）。
+      const beat = () => { try { controller.enqueue(enc.encode(': ping\n\n')); } catch { /* ignore */ } };
       const finish = () => {
         if (closed) return;
         closed = true;
+        if (heartbeatId) { clearInterval(heartbeatId); heartbeatId = null; }
         try { send(controller, '[DONE]'); } catch { /* ignore */ }
         try { controller.close(); } catch { /* ignore */ }
       };
 
       try {
+        heartbeatId = setInterval(beat, 15000);
+        beat();
         const key = process.env.OPENCODE_API_KEY;
         if (!key) throw new Error('OPENCODE_API_KEY 未配置（写进 .env.local 后重启 dev server）');
 

@@ -451,8 +451,9 @@ export default function InsightPanel({ chart, selectedPalace, selectedSiHua, ask
         }
       }
     } catch (e) {
+      console.error('[insight] 解读请求失败', e);
       const missing = e instanceof Error && e.message === 'api-missing';
-      setTopicMessages(topic, prev => [...prev, { role: 'assistant', content: missing ? '开源版不含 AI 解读接口（/api/interpret），需要你自己实现后才能用，详见 README「快速开始」。排盘本身不需要任何 API Key。' : '解读失败，请稍后重试。' }]);
+      setTopicMessages(topic, prev => [...prev, { role: 'assistant', content: missing ? '开源版不含 AI 解读接口（/api/interpret），需要你自己实现后才能用，详见 README「快速开始」。排盘本身不需要任何 API Key。' : '这次解读没有完成（网络或服务中断）。请点右上角的「↻ 重新生成」再试一次。' }]);
     } finally {
       setTopicLoading(topic, false);
       const q = pendingQueueRef.current[topic];
